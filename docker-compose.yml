@@ -21,6 +21,9 @@ services:
     environment:
       - ES_URL=http://es:9200
       - PORT=8000
+      # Sample data loaded in the background on first start. Title 16
+      # (Commercial Practices) is about 4,000 passages.
+      - BOOTSTRAP_TITLES=${BOOTSTRAP_TITLES:-16}
     ports:
       - "${HOST_PORT:-8080}:8000"
     depends_on:

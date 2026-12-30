@@ -281,11 +281,15 @@
   <button type="button" id="scrim" aria-label="Close sections panel" tabindex="-1"></button>
 </main>
 <script>
+// Example questions by CFR title; only those whose title is loaded are shown.
 const EXAMPLES = [
-  "When can a telemarketer call someone on the Do Not Call list?",
-  "What must a written warranty disclose?",
-  "What has to be on a food label for a product that contains peanuts?",
-  "When is an employee exempt from overtime pay?",
+  [16, "When can a telemarketer call someone on the Do Not Call list?"],
+  [16, "What must a written warranty disclose?"],
+  [21, "What has to be on a food label for a product that contains peanuts?"],
+  [29, "What records must an employer keep about each employee's pay?"],
+  [16, "How long does a buyer have to cancel a door-to-door sale?"],
+  [16, "When can a product be labelled Made in USA?"],
+  [49, "How long must a truck driver rest before driving again?"],
 ];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -298,14 +302,16 @@ const view = {turn: null, active: null, k: null, open: new Set()};   // what the
 const emptyNode = $("empty");
 
 /* ---------- corpus stats ---------- */
-const statsReady = fetch("/api/stats").then(r => r.json()).then(s => {
+const loadStats = () => fetch("/api/stats").then(r => r.json()).then(s => {
   stats = s;
+  showExamples(s.titles.map(t => t.number));
   if (!s.passages) {
-    emptyNode.querySelector("#corpus-total").textContent = "Index is empty: run the ingest step.";
+    emptyNode.querySelector("#corpus-total").textContent = "No regulations are loaded yet. A first start loads sample data in the background; this page updates as it arrives.";
     emptyNode.querySelector("#corpus-total").classList.add("warn");
-    $("stats").textContent = "Index is empty";
+    $("stats").textContent = "Loading regulations";
     return;
   }
+  emptyNode.querySelector("#corpus-total").classList.remove("warn");
   const mode = s.hybrid ? "keyword + semantic search" : "keyword search";
   $("stats").textContent = `${num(s.passages)} passages · ${s.titles.length} CFR title${s.titles.length === 1 ? "" : "s"} · ${mode}`;
   emptyNode.querySelector("#corpus").innerHTML = s.titles.map(t =>
@@ -315,10 +321,19 @@ const statsReady = fetch("/api/stats").then(r => r.json()).then(s => {
     `from ${s.titles.length} CFR title${s.titles.length === 1 ? "" : "s"}. Retrieval uses ${mode}.`;
 }).catch(() => { emptyNode.querySelector("#corpus-total").textContent = "Index details are unavailable."; });
 
-EXAMPLES.forEach(q => {
-  const b = document.createElement("button"); b.type = "button"; b.textContent = q;
-  b.onclick = () => ask(q); emptyNode.querySelector("#examples").appendChild(b);
-});
+function showExamples(loaded) {
+  const box = emptyNode.querySelector("#examples");
+  const picked = EXAMPLES.filter(([title]) => loaded.includes(title)).slice(0, 4);
+  box.replaceChildren(...(picked.length ? picked : EXAMPLES.slice(0, 2)).map(([, q]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = q;
+    b.onclick = () => ask(q); return b;
+  }));
+}
+showExamples([]);
+const statsReady = loadStats();
+// While the start page is showing, keep the corpus figures current: on a first
+// start the sample data arrives over several minutes.
+setInterval(() => { if (emptyNode.isConnected && !busy) loadStats(); }, 30000);
 
 /* ---------- answer rendering ---------- */
 function render(text) {

@@ -125,8 +125,8 @@ _stats = {"at": 0.0, "value": None}
 
 
 def stats():
-    """Corpus figures for the page header, recomputed at most once a minute."""
-    if _stats["value"] is None or time.time() - _stats["at"] > 60:
+    """Corpus figures for the page header, recomputed at most every 20 seconds."""
+    if _stats["value"] is None or time.time() - _stats["at"] > 20:
         _stats.update(at=time.time(), value=_compute_stats())
     return _stats["value"]
 

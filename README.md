@@ -64,31 +64,51 @@ reranking all run on your own machine.
 
 ## Run it locally
 
-Requires Docker with Compose 2.24 or later.
+Requires Docker with Compose 2.24 or later. One command:
 
 ```bash
-cp .env.example .env          # add ANTHROPIC_API_KEY for written answers
-docker compose up -d --build
-
-# Load regulations (default: titles 12, 16, 21, 29 and 49)
-docker compose run --rm app python -m app.ingest
-
-# Or choose titles
-docker compose run --rm app python -m app.ingest --titles 16,29
-
-# Continue a load that was interrupted
-docker compose run --rm app python -m app.ingest --titles 16,29 --resume
-
-# Everything, keyword index only (much faster)
-docker compose run --rm app python -m app.ingest --all --no-vectors
+git clone https://github.com/hasanmehmood/regquery.git && cd regquery
+docker compose up --build
 ```
 
-Open http://localhost:8080. A link such as
-`http://localhost:8080/?q=What must a written warranty disclose?` asks the
-question on load.
+Then open http://localhost:8080.
 
-Without an API key the app runs in search-only mode and shows the matching
-sections.
+That starts Elasticsearch and the app, and on first start the app loads a
+sample of the regulations by itself: CFR Title 16, Commercial Practices (about
+4,000 passages: telemarketing, warranties, labelling, consumer rules). You can
+search within a minute; the page shows the passage count growing until the load
+finishes, which takes around 15 minutes on a laptop. The data is kept in a
+Docker volume, so later starts are immediate.
+
+**No API key is needed to try it.** Without one the app runs in search-only
+mode and shows the matching sections for each question. For written answers
+with citations, add a key and restart:
+
+```bash
+cp .env.example .env          # then set ANTHROPIC_API_KEY in .env
+docker compose up -d
+```
+
+### Loading more regulations
+
+```bash
+./scripts/load.sh 21,29              # add Food and Drugs, and Labor
+./scripts/load.sh 49 --no-vectors    # keyword index only, much faster
+./scripts/load.sh --all --no-vectors # every title
+```
+
+The script adds what is missing and can be re-run after an interruption. To
+change what loads on first start, set `BOOTSTRAP_TITLES` in `.env` (for example
+`BOOTSTRAP_TITLES=16,29`). To rebuild a title from scratch, run the loader
+without `--resume`:
+
+```bash
+docker compose run --rm app python -m app.ingest --titles 16
+```
+
+A link such as `http://localhost:8080/?q=What must a written warranty disclose?`
+asks the question on load. To remove everything, including the data:
+`docker compose down -v`.
 
 ### How long does loading take?
 
@@ -108,7 +128,7 @@ uses BM25 alone.
 | `ANSWERS_PER_IP` | `8` | Written answers per visitor per 10 minutes |
 | `ANSWERS_PER_DAY` | `300` | Written answers per day across all visitors |
 | `SEARCHES_PER_IP` | `30` | Requests per visitor per 10 minutes |
-| `BOOTSTRAP_TITLES` | empty | CFR titles to load at startup if missing |
+| `BOOTSTRAP_TITLES` | empty (`16` in Docker Compose) | CFR titles to load at startup if missing |
 | `ES_INDEX` | `regulations` | Index name |
 | `HOST_PORT` | `8080` | Local port in Docker Compose |
 
