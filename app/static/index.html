@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RegQuery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+  :root {
+    --paper: #f4f1e9; --panel: #ebe7dc; --card: #fffdf8; --ink: #1d1b18; --body: #2b2925;
+    --muted: #645e54; --faint: #8a8377; --line: #d8d1c2; --line-soft: #e6e0d3;
+    --accent: #7d1f2d; --accent-dark: #5e1521; --accent-soft: #f1e2df; --accent-tint: #f8efec;
+    --mark: #f6e7a8; --mark-cur: #f0cc52; --err: #a3271a; --err-soft: #fbeae6;
+    --serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.5 var(--sans); background: var(--paper); color: var(--ink);
+         display: flex; flex-direction: column; height: 100dvh; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+  /* ---------- header ---------- */
+  header { flex: none; display: flex; align-items: center; gap: 18px; height: 56px; padding: 0 24px;
+           border-bottom: 1px solid var(--line); background: var(--paper); }
+  .brand { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 20px/1 var(--serif);
+           letter-spacing: -0.01em; }
+  .brand .sig { display: grid; place-items: center; width: 28px; height: 28px; background: var(--accent);
+                color: #fff; font: 600 18px/1 var(--serif); border-radius: 3px; padding-bottom: 2px; }
+  .tag { color: var(--muted); font-size: 13px; padding-left: 18px; border-left: 1px solid var(--line); }
+  .hstats { margin-left: auto; color: var(--muted); font: 12px/1 var(--mono); white-space: nowrap; }
+  .hbtn { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px;
+          background: transparent; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .hbtn:hover { border-color: var(--ink); background: var(--card); }
+  .hbtn .cnt { font: 500 12px/1 var(--mono); color: var(--accent); margin-left: 6px; }
+  #open-panel { display: none; }
+
+  /* ---------- layout ---------- */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; }
+  body.is-empty main { grid-template-columns: minmax(0, 1fr); }
+  body.is-empty aside { display: none; }
+  #chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #thread { flex: 1; overflow-y: auto; padding: 0 32px; scroll-behavior: smooth; }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  body.is-empty .wrap { max-width: 880px; }
+
+  /* ---------- empty state ---------- */
+  .empty { padding: 7vh 0 32px; }
+  .over { font: 500 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+  .empty h2 { font: 600 40px/1.12 var(--serif); letter-spacing: -0.02em; margin: 16px 0 14px; max-width: 17em; }
+  .empty .lede { font: 400 18px/1.55 var(--serif); color: var(--body); max-width: 38em; margin: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; margin-top: 40px; }
+  .label { font: 500 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
+           margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+  .examples { display: flex; flex-direction: column; }
+  .examples button { display: flex; align-items: baseline; gap: 12px; text-align: left; padding: 13px 4px;
+          background: none; border: 0; border-bottom: 1px solid var(--line); font: 400 17px/1.35 var(--serif);
+          color: var(--ink); }
+  .examples button::after { content: "\2192"; margin-left: auto; color: var(--faint); font-family: var(--sans);
+          transition: transform .15s; }
+  .examples button:hover { color: var(--accent); background: var(--accent-tint); }
+  .examples button:hover::after { color: var(--accent); transform: translateX(3px); }
+  .corpus { margin: 0; padding: 0; list-style: none; }
+  .corpus li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline;
+               padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .corpus .no { font: 600 14px/1 var(--mono); color: var(--accent); }
+  .corpus .ps { font: 12.5px/1 var(--mono); color: var(--muted); }
+  .corpus-total { margin: 12px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .corpus-total b { color: var(--ink); font-weight: 600; }
+  .corpus-total.warn { color: var(--err); }
+
+  /* ---------- conversation ---------- */
+  .turn { padding: 36px 0 30px; border-bottom: 1px solid var(--line); }
+  .turn:last-child { border-bottom: 0; min-height: 100%; }
+  .q-label { font: 500 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+  .q { font: 600 27px/1.25 var(--serif); letter-spacing: -0.012em; margin: 10px 0 22px; overflow-wrap: anywhere; }
+  .a { font: 400 18px/1.68 var(--serif); color: var(--body); overflow-wrap: break-word; }
+  .a:empty { display: none; }
+  .a p { margin: 0 0 16px; }
+  .a ul, .a ol { margin: 0 0 16px; padding-left: 24px; }
+  .a li { margin-bottom: 7px; padding-left: 4px; }
+  .a li::marker { color: var(--accent); font-family: var(--mono); font-size: .8em; }
+  .a h3 { font: 600 19px/1.3 var(--serif); color: var(--ink); margin: 24px 0 8px; }
+  .a strong { font-weight: 600; color: var(--ink); }
+  .a > :last-child { margin-bottom: 0; }
+  .a.streaming > :last-child::after, .a.streaming > ul:last-child > li:last-child::after,
+  .a.streaming > ol:last-child > li:last-child::after {
+    content: ""; display: inline-block; width: 7px; height: 1.02em; margin-left: 3px; vertical-align: -0.16em;
+    background: var(--accent); animation: blink 1s steps(2, start) infinite; }
+  .a.streaming > ul:last-child::after, .a.streaming > ol:last-child::after { display: none; }
+  @keyframes blink { to { visibility: hidden; } }
+
+  .chip { position: relative; display: inline-block; min-width: 19px; height: 19px; padding: 0 4px; margin: 0 1px 0 3px;
+          border: 1px solid var(--accent); border-radius: 3px; background: var(--card); color: var(--accent);
+          font: 600 11.5px/17px var(--mono); text-align: center; vertical-align: 0.28em;
+          transition: background .12s, color .12s; }
+  .chip::before { content: ""; position: absolute; inset: -7px -4px; }   /* larger hit area */
+  .chip:hover, .chip.hot, .chip.on { background: var(--accent); color: #fff; }
+  .chip.on { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .steps { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
+  .steps li { display: flex; align-items: center; gap: 11px; padding: 5px 0; color: var(--faint); }
+  .steps .dot { flex: none; width: 15px; height: 15px; border: 1.5px solid var(--line); border-radius: 50%; }
+  .steps .now { color: var(--ink); font-weight: 500; }
+  .steps .now .dot { border-color: var(--accent-soft); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  .steps .ok { color: var(--muted); }
+  .steps .ok .dot { border-color: var(--accent); background: var(--accent)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.2 2.2 4.6-4.9' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/11px no-repeat; }
+  .steps.compact { margin-bottom: 14px; }
+  .steps.compact li:not(.now) { display: none; }
+  .steps.compact li { font: 500 12px/1 var(--mono); color: var(--muted); padding: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .a-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 22px; padding-top: 12px;
+            border-top: 1px solid var(--line-soft); font-size: 13px; color: var(--muted); }
+  .linkbtn { padding: 2px 0; border: 0; background: none; color: var(--accent); font-weight: 500;
+             text-decoration: underline; text-decoration-color: var(--accent-soft); text-underline-offset: 3px; }
+  .linkbtn:hover { color: var(--accent-dark); text-decoration-color: currentColor; }
+  .note { margin: 16px 0 0; padding: 12px 16px; border-left: 3px solid var(--ink); background: var(--panel);
+          font-size: 14.5px; line-height: 1.5; border-radius: 0 4px 4px 0; }
+  .note b { display: block; font: 500 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase;
+            margin-bottom: 6px; }
+  .note.err { border-left-color: var(--err); background: var(--err-soft); color: #5c150d; }
+  .note.err b { color: var(--err); }
+
+  /* ---------- composer ---------- */
+  form { flex: none; padding: 12px 32px 12px; background: linear-gradient(to bottom, transparent, var(--paper) 14px); }
+  .ask { display: flex; gap: 8px; padding: 6px; background: var(--card); border: 1px solid var(--ink); border-radius: 6px;
+         box-shadow: 0 1px 0 rgba(29,27,24,.06), 0 8px 24px -14px rgba(29,27,24,.35); }
+  .ask:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 24px -14px rgba(29,27,24,.35); }
+  #input { flex: 1; min-width: 0; padding: 9px 10px; border: 0; background: transparent; font: 400 16px/1.4 var(--sans);
+           color: var(--ink); outline: none; }
+  #input::placeholder { color: var(--faint); }
+  #send { flex: none; padding: 0 22px; border: 0; border-radius: 4px; background: var(--accent); color: #fff;
+          font: 600 14px/1 var(--sans); min-height: 40px; }
+  #send:hover { background: var(--accent-dark); }
+  #send:disabled { background: #b9b2a5; cursor: default; }
+  .legal { margin: 9px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+
+  /* ---------- sources panel ---------- */
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+  .phead { flex: none; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+  .phead .row { display: flex; align-items: baseline; gap: 10px; }
+  .phead h2 { margin: 0; font: 500 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+  #src-count { margin-left: auto; font: 12px/1 var(--mono); color: var(--muted); }
+  #src-for { margin-top: 9px; font: italic 400 14.5px/1.35 var(--serif); color: var(--muted);
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #src-for:empty { display: none; }
+  #close-panel { display: none; }
+  #sources { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
+  .phint { font-size: 13.5px; color: var(--muted); padding: 4px; }
+
+  .src { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 5px;
+         padding: 12px 14px 10px 16px; margin-bottom: 10px; transition: border-color .12s, box-shadow .12s, background .12s; }
+  .src::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px;
+                 border-radius: 5px 0 0 5px; background: transparent; }
+  .src.cited::before { background: var(--accent); }
+  .src:not(.cited) { background: transparent; }
+  .src.hot { border-color: var(--accent); background: var(--accent-tint); }
+  .src.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--card); }
+  .src .top { display: flex; align-items: center; gap: 9px; }
+  .src .n { flex: none; min-width: 21px; height: 21px; padding: 0 4px; border-radius: 3px; text-align: center;
+            font: 600 12px/19px var(--mono); border: 1px solid var(--faint); color: var(--muted); }
+  .src.cited .n { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .src a.ref { font: 600 13.5px/1.2 var(--mono); color: var(--ink); text-decoration: none; }
+  .src a.ref::after { content: "\2197"; margin-left: 5px; color: var(--faint); font-family: var(--sans); font-weight: 400; }
+  .src a.ref:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .src .state { margin-left: auto; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+                color: var(--faint); white-space: nowrap; }
+  .src.cited .state { color: var(--accent); }
+  .src .head { font: 600 16px/1.3 var(--serif); margin: 9px 0 2px; }
+  .src:not(.cited) .head { font-weight: 400; }
+  .src .where { font-size: 12.5px; color: var(--muted); }
+  .src .text { position: relative; font: 400 14.5px/1.55 var(--serif); color: var(--body); margin-top: 9px;
+               max-height: 4.65em; overflow: hidden; white-space: pre-line; overflow-wrap: break-word; }
+  .src:not(.cited) .text { max-height: 3.1em; color: var(--muted); }
+  #sources.live .src:not(.cited) .state { visibility: hidden; }
+  .src.open .text { max-height: 340px; overflow-y: auto; color: var(--body); padding: 8px 8px 8px 0;
+                    border-top: 1px solid var(--line-soft);
+                    scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .src mark { background: var(--mark); color: var(--ink); padding: 2px 0; border-radius: 2px;
+              -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .src mark.cur { background: var(--mark-cur); }
+  .src .foot { display: flex; align-items: center; gap: 10px; margin-top: 9px; padding-top: 8px;
+               border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); }
+  .src .more { margin-left: auto; padding: 2px 0; border: 0; background: none; font-size: 12.5px; font-weight: 500;
+               color: var(--accent); white-space: nowrap; }
+  .src .more:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .src .more[hidden] { display: none; }
+  .skel { height: 104px; border: 1px solid var(--line); border-radius: 5px; margin-bottom: 10px;
+          background: linear-gradient(100deg, transparent 30%, rgba(255,253,248,.75) 50%, transparent 70%) var(--line-soft);
+          background-size: 300% 100%; animation: sweep 1.4s linear infinite; }
+  @keyframes sweep { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+  #scrim { display: none; }
+
+  /* ---------- narrow screens: sources become a slide-over ---------- */
+  @media (max-width: 1180px) { .hstats { display: none; } main { grid-template-columns: minmax(0, 1fr) 380px; } }
+  @media (max-width: 900px) {
+    header { padding: 0 16px; gap: 10px; }
+    .tag { display: none; }
+    .brand { margin-right: auto; }
+    body:not(.is-empty) #open-panel { display: inline-block; }
+    main, body.is-empty main { grid-template-columns: minmax(0, 1fr); }
+    aside, body.is-empty aside { display: flex; position: fixed; z-index: 20; top: 0; right: 0; bottom: 0;
+            width: min(440px, 100%); border-left: 1px solid var(--line); box-shadow: -18px 0 40px -20px rgba(29,27,24,.45);
+            transform: translateX(102%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+    body.drawer aside { transform: none; visibility: visible; transition: transform .22s ease; }
+    #scrim { display: block; position: fixed; inset: 0; z-index: 19; border: 0; padding: 0; background: rgba(29,27,24,.4);
+             opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; }
+    body.drawer #scrim { opacity: 1; visibility: visible; transition: opacity .22s; }
+    #close-panel { display: inline-block; margin-left: 12px; height: 28px; align-self: center; }
+    #thread { padding: 0 18px; }
+    form { padding: 10px 14px 10px; }
+    .empty { padding-top: 34px; }
+    .empty h2 { font-size: 30px; }
+    .empty .lede { font-size: 16.5px; }
+    .cols { grid-template-columns: 1fr; gap: 30px; margin-top: 30px; }
+    .turn { padding: 26px 0 24px; }
+    .q { font-size: 23px; }
+    .a { font-size: 17px; line-height: 1.64; }
+    .legal { font-size: 11px; }
+  }
+  @media (max-width: 480px) { .hbtn { padding: 0 9px; } #send { padding: 0 16px; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+    #thread { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body class="is-empty">
+<header>
+  <h1 class="brand"><span class="sig" aria-hidden="true">&sect;</span>RegQuery</h1>
+  <div class="tag">Cited answers from the US Code of Federal Regulations</div>
+  <div class="hstats" id="stats"></div>
+  <button type="button" class="hbtn" id="open-panel" aria-controls="panel" aria-expanded="false">Sections<span class="cnt" id="open-count"></span></button>
+  <button type="button" class="hbtn" id="new-chat">New chat</button>
+</header>
+<main>
+  <section id="chat" aria-label="Conversation">
+    <div id="thread"><div class="wrap" id="log">
+      <div class="empty" id="empty">
+        <div class="over">Code of Federal Regulations</div>
+        <h2>Ask a regulatory question. Get an answer you can check.</h2>
+        <p class="lede">RegQuery searches the regulation text, writes a short answer, and cites the section behind each statement. Click a citation number to read the quoted passage in its section.</p>
+        <div class="cols">
+          <div>
+            <h3 class="label">Try a question</h3>
+            <div class="examples" id="examples"></div>
+          </div>
+          <div>
+            <h3 class="label">Loaded regulations</h3>
+            <ul class="corpus" id="corpus"></ul>
+            <p class="corpus-total" id="corpus-total">Loading index details&hellip;</p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <form id="form"><div class="wrap">
+      <div class="ask">
+        <input type="text" id="input" maxlength="500" placeholder="Ask about a federal rule" aria-label="Your question" autocomplete="off" autofocus>
+        <button type="submit" id="send">Ask</button>
+      </div>
+      <p class="legal">Demo project. Regulation text from the public eCFR API. Not legal advice.</p>
+    </div></form>
+  </section>
+  <aside id="panel" aria-label="Sections used">
+    <div class="phead">
+      <div class="row">
+        <h2>Sections used</h2>
+        <span id="src-count"></span>
+        <button type="button" class="hbtn" id="close-panel">Close</button>
+      </div>
+      <div id="src-for"></div>
+    </div>
+    <div id="sources"><div class="phint">The regulation sections behind each answer appear here.</div></div>
+  </aside>
+  <button type="button" id="scrim" aria-label="Close sections panel" tabindex="-1"></button>
+</main>
+<script>
+const EXAMPLES = [
+  "When can a telemarketer call someone on the Do Not Call list?",
+  "What must a written warranty disclose?",
+  "What has to be on a food label for a product that contains peanuts?",
+  "When is an employee exempt from overtime pay?",
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = n => Number(n).toLocaleString("en-US");
+const narrow = () => window.matchMedia("(max-width: 900px)").matches;
+
+let convo = [], busy = false, turn = 0, gen = 0, ctrl = null, stats = null;
+const turns = {};                                  // turn id -> {question, sources, quotes}
+const view = {turn: null, active: null, k: null, open: new Set()};   // what the sources panel shows
+const emptyNode = $("empty");
+
+/* ---------- corpus stats ---------- */
+const statsReady = fetch("/api/stats").then(r => r.json()).then(s => {
+  stats = s;
+  if (!s.passages) {
+    emptyNode.querySelector("#corpus-total").textContent = "Index is empty: run the ingest step.";
+    emptyNode.querySelector("#corpus-total").classList.add("warn");
+    $("stats").textContent = "Index is empty";
+    return;
+  }
+  const mode = s.hybrid ? "keyword + semantic search" : "keyword search";
+  $("stats").textContent = `${num(s.passages)} passages · ${s.titles.length} CFR title${s.titles.length === 1 ? "" : "s"} · ${mode}`;
+  emptyNode.querySelector("#corpus").innerHTML = s.titles.map(t =>
+    `<li><span class="no">${esc(t.number)}</span><span>${esc(String(t.name).replace(/^Title\s+\d+\s*[—–-]\s*/, ""))}</span>` +
+    `<span class="ps">${num(t.passages)} passages</span></li>`).join("");
+  emptyNode.querySelector("#corpus-total").innerHTML = `<b>${num(s.sections)}</b> sections split into <b>${num(s.passages)}</b> searchable passages, ` +
+    `from ${s.titles.length} CFR title${s.titles.length === 1 ? "" : "s"}. Retrieval uses ${mode}.`;
+}).catch(() => { emptyNode.querySelector("#corpus-total").textContent = "Index details are unavailable."; });
+
+EXAMPLES.forEach(q => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = q;
+  b.onclick = () => ask(q); emptyNode.querySelector("#examples").appendChild(b);
+});
+
+/* ---------- answer rendering ---------- */
+function render(text) {
+  // Light markdown: paragraphs, bullet and numbered lists, headings, bold.
+  // \u0001n:k\u0002 marks a citation chip (n = source index, k = which quote of that source).
+  const out = []; let para = [], list = null, m;
+  const flushP = () => { if (para.length) { out.push("<p>" + para.join("<br>") + "</p>"); para = []; } };
+  const flushL = () => { if (list) { out.push(`<${list.tag}>` + list.items.join("") + `</${list.tag}>`); list = null; } };
+  const item = (tag, html) => { flushP(); if (!list || list.tag !== tag) { flushL(); list = {tag, items: []}; } list.items.push(html); };
+  for (const raw of esc(text).split("\n")) {
+    const line = raw.trim();
+    if (!line) { flushP(); continue; }
+    if ((m = line.match(/^[-*•]\s+(.*)$/))) { item("ul", "<li>" + m[1] + "</li>"); continue; }
+    if ((m = line.match(/^(\d{1,3})[.)]\s+(.*)$/))) { item("ol", `<li value="${m[1]}">` + m[2] + "</li>"); continue; }
+    flushL();
+    if ((m = line.match(/^#{1,4}\s+(.*)$/))) { flushP(); out.push("<h3>" + m[1] + "</h3>"); continue; }
+    para.push(line);
+  }
+  flushP(); flushL();
+  return out.join("")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\u0001(\d+):(\d+)\u0002/g, (_, n, k) =>
+      `<button type="button" class="chip" data-n="${n}" data-k="${k}" aria-label="Citation ${+n + 1}: show the quoted passage">${+n + 1}</button>`);
+}
+
+function steps(box, stage, nSources) {
+  // stage 0: searching, 1: reading, 2: writing (compact line above the streaming answer)
+  const search = stats && stats.passages ? `Searching ${num(stats.passages)} passages` : "Searching the regulations";
+  const read = nSources ? `Reading ${nSources} section${nSources === 1 ? "" : "s"}` : "Reading the matching sections";
+  const labels = [search, read, "Writing the answer"];
+  box.className = "steps" + (stage === 2 ? " compact" : "");
+  box.innerHTML = labels.map((l, i) =>
+    `<li class="${i < stage ? "ok" : i === stage ? "now" : ""}"><span class="dot"></span>${esc(l)}</li>`).join("");
+}
+
+/* ---------- sources panel ---------- */
+function markedText(raw, quotes, cur) {
+  // Wrap each quoted span in <mark>; everything is escaped piece by piece.
+  const ranges = [];
+  (quotes || []).forEach((q, k) => {
+    q = String(q || "").trim(); if (q.length <= 8) return;
+    let s = raw.indexOf(q), len = q.length;
+    if (s < 0) {                                   // tolerate whitespace differences
+      try {
+        const hit = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).exec(raw);
+        if (hit) { s = hit.index; len = hit[0].length; }
+      } catch (e) {}
+    }
+    if (s >= 0) ranges.push({s, e: s + len, k});
+  });
+  ranges.sort((a, b) => a.s - b.s);
+  let html = "", pos = 0;
+  for (const r of ranges) {
+    if (r.s < pos) continue;
+    html += esc(raw.slice(pos, r.s)) + `<mark data-k="${r.k}"${r.k === cur ? ' class="cur"' : ""}>` + esc(raw.slice(r.s, r.e)) + "</mark>";
+    pos = r.e;
+  }
+  return html + esc(raw.slice(pos));
+}
+
+function cardHTML(id, i) {
+  const t = turns[id], s = t.sources[i], quotes = t.quotes[i] || [], cited = quotes.length > 0;
+  const on = view.active === i, open = view.open.has(i);
+  const url = /^https?:\/\//i.test(s.url || "") ? esc(s.url) : "#";
+  const sec = String(s.section ?? ""), ref = `${s.title_no} CFR ${/^\s*§/.test(sec) ? "" : "§ "}${sec}`;
+  const by = (s.matched_by || []).join(" + ");
+  return `<div class="src${cited ? " cited" : ""}${on ? " on" : ""}${open ? " open" : ""}" id="src-${i}" data-i="${i}">
+    <div class="top"><span class="n" aria-hidden="true">${i + 1}</span>
+      <a class="ref" href="${url}" target="_blank" rel="noopener" title="Open this section on ecfr.gov (new tab)">${esc(ref)}</a>
+      <span class="state">${cited ? "Cited" : "Not cited"}</span></div>
+    <div class="head">${esc(s.heading)}</div>
+    <div class="where">${esc(s.part_name || s.title_name)}</div>
+    <div class="text" tabindex="-1">${markedText(String(s.text ?? ""), quotes, on ? view.k : null)}</div>
+    <div class="foot"><span>${by ? "Found by " + esc(by) + " search" : ""}</span>
+      <button type="button" class="more" aria-expanded="${open}">${open ? "Collapse" : "Show full text"}</button></div></div>`;
+}
+
+function settle(card) {
+  // Position a card's text on its quote and hide the toggle when there is nothing more to show.
+  const body = card.querySelector(".text"), more = card.querySelector(".more");
+  const mark = body.querySelector("mark.cur") || body.querySelector("mark");
+  const open = card.classList.contains("open");
+  body.scrollTop = mark ? Math.max(0, mark.offsetTop - (open ? 36 : 2)) : 0;
+  more.hidden = !open && body.scrollHeight <= body.clientHeight + 2;
+}
+
+function panelHead(id) {
+  const t = turns[id], n = t.sources.length, c = Object.keys(t.quotes).length;
+  $("src-count").textContent = !n ? "" : c ? `${c} cited · ${n} retrieved` : `${n} retrieved`;
+  $("sources").classList.toggle("live", !!t.live || !c);   // hide "Not cited" until there are citations to compare with
+  $("src-for").textContent = t.question;
+  $("src-for").title = t.question;
+  $("open-count").textContent = n || "";
+}
+
+function showSources(id, active = null, k = null) {
+  const t = turns[id]; if (!t) return;
+  id = +id;
+  if (view.turn !== id) view.open = new Set();
+  view.turn = id; view.active = active; view.k = k;
+  if (active != null) view.open.add(active);
+  panelHead(id);
+  const el = $("sources");
+  if (!t.sources.length) {
+    el.innerHTML = t.pending ? '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'
+                             : '<div class="phint">No sections were retrieved for this question.</div>';
+  } else {
+    el.innerHTML = t.sources.map((_, i) => cardHTML(id, i)).join("");
+    el.querySelectorAll(".src").forEach(settle);
+  }
+  document.querySelectorAll(".chip.on").forEach(c => c.classList.remove("on"));
+  if (active != null) {
+    document.querySelectorAll(`.a[data-turn="${id}"] .chip[data-n="${active}"]`).forEach(c => c.classList.add("on"));
+    const card = $("src-" + active);
+    if (card) card.scrollIntoView({block: "nearest"});
+  } else el.scrollTop = 0;
+}
+
+function updateCard(id, i) {
+  // A new citation arrived while streaming: refresh just that card so the panel does not jump.
+  if (view.turn !== id) return;
+  panelHead(id);
+  const old = $("src-" + i); if (!old) return;
+  old.insertAdjacentHTML("afterend", cardHTML(id, i)); old.remove();
+  settle($("src-" + i));
+}
+
+function setDrawer(open) {
+  document.body.classList.toggle("drawer", open);
+  $("open-panel").setAttribute("aria-expanded", open);
+  if (open && narrow()) $("close-panel").focus({preventScroll: true});
+}
+
+$("sources").addEventListener("click", e => {
+  const btn = e.target.closest(".more"); if (!btn) return;
+  const card = btn.closest(".src"), i = +card.dataset.i, open = !card.classList.contains("open");
+  view.open[open ? "add" : "delete"](i);
+  card.classList.toggle("open", open);
+  btn.textContent = open ? "Collapse" : "Show full text";
+  btn.setAttribute("aria-expanded", open);
+  settle(card);
+});
+// Hovering a card lights up its citation chips in the answer, and the other way round.
+function hot(sel, on) { document.querySelectorAll(sel).forEach(el => el.classList.toggle("hot", on)); }
+["mouseover", "mouseout", "focusin", "focusout"].forEach(type => {
+  const on = type === "mouseover" || type === "focusin";
+  $("log").addEventListener(type, e => {
+    const chip = e.target.closest?.(".chip"); if (!chip) return;
+    if (+chip.closest(".a").dataset.turn === view.turn) hot("#src-" + chip.dataset.n, on);
+  });
+  $("sources").addEventListener(type, e => {
+    const card = e.target.closest?.(".src"); if (!card || view.turn == null) return;
+    hot(`.a[data-turn="${view.turn}"] .chip[data-n="${card.dataset.i}"]`, on);
+  });
+});
+
+$("log").addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (chip) {
+    showSources(chip.closest(".a").dataset.turn, +chip.dataset.n, +chip.dataset.k);
+    if (narrow()) setDrawer(true);
+    return;
+  }
+  const all = e.target.closest("[data-show]");
+  if (all) { showSources(all.dataset.show); if (narrow()) setDrawer(true); }
+});
+$("open-panel").onclick = () => setDrawer(!document.body.classList.contains("drawer"));
+$("close-panel").onclick = $("scrim").onclick = () => setDrawer(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") setDrawer(false); });
+$("form").addEventListener("submit", e => { e.preventDefault(); ask($("input").value.trim()); });
+$("new-chat").onclick = newChat;
+
+function newChat() {
+  gen++; if (ctrl) ctrl.abort();
+  convo = []; busy = false; turn = 0;
+  for (const k in turns) delete turns[k];
+  Object.assign(view, {turn: null, active: null, k: null, open: new Set()});
+  $("log").innerHTML = ""; $("log").appendChild(emptyNode);
+  $("sources").innerHTML = '<div class="phint">The regulation sections behind each answer appear here.</div>';
+  $("src-count").textContent = $("src-for").textContent = $("open-count").textContent = "";
+  document.body.classList.add("is-empty"); setDrawer(false);
+  $("send").disabled = false; $("input").value = ""; $("input").focus();
+  if (location.search) window.history.replaceState(null, "", location.pathname);
+}
+
+function el(tag, cls, html) {
+  const d = document.createElement(tag); d.className = cls; if (html != null) d.innerHTML = html; return d;
+}
+function note(parent, kind, label, message) {
+  parent.appendChild(el("div", "note" + (kind ? " " + kind : ""), `<b>${esc(label)}</b>${esc(message)}`));
+}
+
+// A link such as /?q=... asks the question on load, handy for sharing.
+const preset = new URLSearchParams(location.search).get("q");
+if (preset) {   // wait briefly for the corpus size so the first progress step can show it
+  document.body.classList.remove("is-empty"); emptyNode.remove();
+  Promise.race([statsReady, new Promise(r => setTimeout(r, 1200))]).then(() => ask(preset));
+}
+
+async function ask(question) {
+  if (!question || busy) return;
+  busy = true; $("send").disabled = true; $("input").value = "";
+  const mine = ++gen, thread = $("thread");
+  emptyNode.remove(); document.body.classList.remove("is-empty");
+  const id = ++turn; turns[id] = {question, sources: [], quotes: {}, pending: true, live: true};
+
+  const art = el("article", "turn");
+  art.appendChild(el("div", "q-label", id > 1 ? "Follow-up question" : "Question"));
+  art.appendChild(el("h2", "q", esc(question)));
+  const prog = el("ul", "steps"); prog.setAttribute("role", "status"); art.appendChild(prog);
+  const box = el("div", "a"); box.dataset.turn = id; box.setAttribute("aria-live", "polite"); box.setAttribute("aria-busy", "true");
+  art.appendChild(box);
+  $("log").appendChild(art);
+  steps(prog, 0);
+  showSources(id);
+  art.scrollIntoView({block: "start"});
+
+  let text = "", last = -1, stage = 0, problem = false;
+  const paint = () => {
+    const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
+    box.innerHTML = render(text);
+    if (stick) thread.scrollTo({top: thread.scrollHeight, behavior: "instant"});
+  };
+  try {
+    ctrl = new AbortController();
+    const res = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question, history: convo.slice(-6).map(t => ({role: t.role, content: t.content.slice(0, 2000)}))}), signal: ctrl.signal});
+    if (!res.ok || !res.body) {
+      let detail = "";
+      try { const j = await res.json(); if (typeof j.detail === "string") detail = j.detail; } catch (_) {}
+      throw new Error(detail || "the server answered with status " + res.status);
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const {done, value} = await reader.read(); if (done) break;
+      if (mine !== gen) return;
+      buf += dec.decode(value, {stream: true});
+      const parts = buf.split("\n\n"); buf = parts.pop();
+      for (const part of parts) {
+        if (!part.startsWith("data: ")) continue;
+        const ev = JSON.parse(part.slice(6));
+        if (ev.type === "sources") {
+          turns[id].sources = ev.sources || []; turns[id].pending = false;
+          if (stage < 1) steps(prog, stage = 1, turns[id].sources.length);
+          if (view.turn === id) showSources(id);
+        }
+        else if (ev.type === "text") {
+          if (stage < 2) { steps(prog, stage = 2); box.classList.add("streaming"); }
+          text += ev.text; last = -1; paint();
+        }
+        else if (ev.type === "cite") {
+          const quotes = (turns[id].quotes[ev.source] ||= []);
+          quotes.push(ev.quote);
+          if (ev.source !== last) {
+            // Put the chip straight after the sentence, before any trailing line breaks.
+            const chip = `\u0001${ev.source}:${quotes.length - 1}\u0002`;
+            text = text.replace(/\s*$/, ws => chip + ws); last = ev.source; paint();
+          }
+          updateCard(id, ev.source);
+        }
+        else if (ev.type === "notice") { problem = true; note(art, "", "Search results only", ev.message); }
+        else if (ev.type === "error") { problem = true; note(art, "err", "Something went wrong", ev.message); }
+      }
+    }
+  } catch (err) {
+    if (mine !== gen) return;
+    problem = true; note(art, "err", "Request failed", String(err && err.message || err));
+  }
+  if (mine !== gen) return;
+
+  turns[id].pending = turns[id].live = false;
+  prog.remove(); box.classList.remove("streaming"); box.setAttribute("aria-busy", "false");
+  const n = turns[id].sources.length, c = Object.keys(turns[id].quotes).length;
+  if (view.turn === id) { n ? panelHead(id) : showSources(id); }
+  if (!text && !problem) note(art, "", "No answer", "The server finished without returning an answer. Try rephrasing the question.");
+  if (n) {
+    const summary = text ? `${c} of ${n} retrieved section${n === 1 ? "" : "s"} cited.` : `${n} matching section${n === 1 ? "" : "s"} found.`;
+    art.appendChild(el("div", "a-foot",
+      `<span>${summary}</span><button type="button" class="linkbtn" data-show="${id}">View sections</button>`));
+  }
+  if (text) {
+    const plain = text.replace(/\u0001\d+:\d+\u0002/g, "");
+    convo.push({role: "user", content: question}, {role: "assistant", content: plain});
+  }
+  busy = false; $("send").disabled = false;
+  if (!narrow()) $("input").focus();
+}
+</script>
+</body>
+</html>
