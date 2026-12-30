@@ -4,7 +4,7 @@ Ask the US Code of Federal Regulations a question in plain English and get a
 short answer whose claims are cited to the exact section, and the exact
 passage, they came from.
 
-**Live demo:** https://app-production-8a0209ea.up.railway.app
+**Live demo:** https://regquery.up.railway.app
 
 ![RegQuery answering a question with citations](screenshots/answer-with-citations.png)
 
