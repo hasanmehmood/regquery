@@ -4,7 +4,11 @@ Ask the US Code of Federal Regulations a question in plain English and get a
 short answer whose claims are cited to the exact section, and the exact
 passage, they came from.
 
-**Live demo:** https://regquery.up.railway.app
+![RegQuery answering two questions, with citations opening the quoted passage](screenshots/demo.gif)
+
+The recording shows a question, the streamed answer, and citations opening the
+quoted passage in its source section, followed by a follow-up question. To try
+it yourself, [run it locally](#run-it-locally) with one command.
 
 ![RegQuery answering a question with citations](screenshots/answer-with-citations.png)
 
@@ -57,7 +61,7 @@ Elasticsearch           one index: text (BM25) + 384-dim vectors (kNN)
 | Reranker | `ms-marco-MiniLM-L-6-v2` cross-encoder, runs locally on CPU |
 | Answers | Claude API with streaming and document citations |
 | Front end | One HTML file, no framework, no build step (fonts from Google Fonts) |
-| Packaging | Docker Compose locally; two services on Railway |
+| Packaging | Docker Compose; also deployable as two services on Railway |
 
 Only the written answer calls a paid API. Ingest, embedding, search and
 reranking all run on your own machine.
@@ -134,7 +138,7 @@ uses BM25 alone.
 
 ## Deploying
 
-The live demo runs on Railway as two services in one project:
+The app has also been deployed on Railway, as two services in one project:
 
 - **elasticsearch**: built from `deploy/elasticsearch/`, which is the official
   image plus an entrypoint that fixes ownership of the mounted data volume
